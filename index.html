@@ -1,88 +1,231 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
     <head>
         <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Blockstream Jade DIY Flasher</title>
-        <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css">
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@4.19.0/css/xterm.css">
-        <link
-            href="https://fonts.googleapis.com/css?family=Orbitron"
-            rel="stylesheet"
-        />
-         <script src="https://cdn.jsdelivr.net/npm/xterm@4.19.0/lib/xterm.min.js"></script>
-         <script src="https://cdn.jsdelivr.net/npm/crypto-js@4.1.1/crypto-js.js"></script>
-         <script src="https://ajax.googleapis.com/ajax/libs/jquery/2.1.1/jquery.min.js"></script>
-         <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js"></script>
+        <link rel="icon" href="favicon.ico" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <style>
+            :root {
+                --bg: #000000;
+                --panel: #0b1110;
+                --panel-2: #121a19;
+                --border: #1f2b29;
+                --text: #ffffff;
+                --muted: #8a9a97;
+                --accent: #0db095;
+                --accent-2: #86cdc5;
+                --accent-dark: #128870;
+                --warn-bg: rgba(255, 176, 32, 0.08);
+                --warn-border: rgba(255, 176, 32, 0.35);
+                --warn-text: #ffcf70;
+                --error: #ff6b6b;
+            }
+            * { box-sizing: border-box; }
+            html, body { margin: 0; padding: 0; }
+            body {
+                min-height: 100vh;
+                background:
+                    radial-gradient(1200px 600px at 50% -200px, rgba(13, 176, 149, 0.10), transparent 70%),
+                    var(--bg);
+                color: var(--text);
+                font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+                font-size: 15px;
+                line-height: 1.5;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 56px 20px 32px;
+            }
+            header { text-align: center; max-width: 640px; }
+            .logo { display: block; width: 260px; max-width: 80%; height: auto; margin: 0 auto 22px; }
+            h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 6px; }
+            .subtitle { color: var(--muted); margin: 0; }
+            .card {
+                width: 100%; max-width: 560px; margin-top: 32px;
+                background: var(--panel);
+                border: 1px solid var(--border);
+                border-radius: 16px;
+                padding: 28px;
+                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+            }
+            .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+            #jadediyversion { font-size: 18px; font-weight: 600; margin: 0; }
+            .badge {
+                font-size: 12px; font-weight: 600; color: var(--accent);
+                background: rgba(13, 176, 149, 0.12);
+                border: 1px solid rgba(13, 176, 149, 0.35);
+                border-radius: 999px; padding: 3px 10px;
+            }
+            label#lbldiymodels {
+                display: block; font-size: 13px; font-weight: 500;
+                color: var(--muted); margin-bottom: 8px;
+            }
+            select {
+                width: 100%; appearance: none; -webkit-appearance: none;
+                background: var(--panel-2)
+                    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238a9a97' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")
+                    no-repeat right 14px center;
+                color: var(--text);
+                border: 1px solid var(--border); border-radius: 10px;
+                padding: 12px 40px 12px 14px; font: inherit;
+                transition: border-color .15s, box-shadow .15s;
+            }
+            select:hover { border-color: #2f403d; }
+            select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13, 176, 149, 0.25); }
+            optgroup { background: var(--panel); color: var(--muted); }
+            option { background: var(--panel-2); color: var(--text); }
+            #connectButton {
+                width: 100%; margin-top: 16px;
+                background: var(--accent);
+                color: #ffffff; font: inherit; font-weight: 700; font-size: 16px;
+                border: 0; border-radius: 10px; padding: 13px 16px; cursor: pointer;
+                transition: transform .1s, box-shadow .15s, filter .15s;
+            }
+            #connectButton:hover { filter: brightness(1.08); box-shadow: 0 8px 24px rgba(13, 176, 149, 0.35); }
+            #connectButton:active { transform: translateY(1px); }
+            .hint { color: var(--muted); font-size: 13px; margin: 12px 0 0; text-align: center; }
+            #program:has(#connectButton[style*="none"]) .hint { display: none; }
+            #progress label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; font-weight: 500; }
+            progress {
+                -webkit-appearance: none; appearance: none;
+                height: 8px; border: 0; border-radius: 999px;
+                background: var(--panel-2); overflow: hidden;
+            }
+            progress::-webkit-progress-bar { background: var(--panel-2); border-radius: 999px; }
+            progress::-webkit-progress-value {
+                background: linear-gradient(90deg, var(--accent-dark), var(--accent));
+                border-radius: 999px; transition: width .2s;
+            }
+            progress::-moz-progress-bar { background: linear-gradient(90deg, var(--accent-dark), var(--accent)); border-radius: 999px; }
+            #success { font-size: 15px; font-weight: 600; color: var(--accent-2); margin: 0; }
+            #success:not(:empty) {
+                margin-top: 20px; padding: 12px 14px; border-radius: 10px;
+                background: rgba(13, 176, 149, 0.08); border: 1px solid rgba(13, 176, 149, 0.35);
+            }
+            .warning {
+                display: flex; gap: 12px; align-items: flex-start;
+                margin-top: 22px; padding: 12px 14px; border-radius: 10px;
+                background: var(--warn-bg); border: 1px solid var(--warn-border);
+                color: var(--warn-text); font-size: 13px;
+            }
+            .warning svg { flex: none; margin-top: 2px; }
+            #browserErr {
+                display: none; max-width: 560px; margin-top: 32px; padding: 16px 18px;
+                border-radius: 12px; text-align: center;
+                background: rgba(255, 107, 107, 0.08); border: 1px solid rgba(255, 107, 107, 0.35);
+                color: var(--error);
+            }
+            footer { margin-top: auto; padding-top: 40px; color: var(--muted); font-size: 12px; text-align: center; }
+            footer a { color: var(--muted); }
+            footer a:hover { color: var(--text); }
+        </style>
     </head>
     <body>
-        <h1 align="center"><p>Blockstream Jade DIY</p></h1>
-        <h4 align="center">A Flasher utility for Jade DIY</h4>
-        <h4 align="center">Warning: This tool does not and cannot enable secure boot and flash encryption on the DIY devices</h4>
-        <div id="safariErr" style="display:none"><p align="center" style="color:red">This tool is not supported on Safari browser!</p>
+        <header>
+            <img class="logo" src="assets/jade-diy-logo.png" alt="Blockstream Jade" />
+            <h1>DIY Flasher</h1>
+            <p class="subtitle">Flash Jade firmware onto supported ESP32 boards, straight from your browser.</p>
+        </header>
+
+        <div id="browserErr">
+            <strong>Browser not supported.</strong><br>
+            This tool needs the Web Serial API. Please use a recent Chrome, Edge or Opera on desktop.
         </div>
-        <div class="container" id="main">
-            <hr/>
+
+        <main class="card" id="main">
             <div id="program">
-                <h3 id="jadediyversion">Jade DIY</h3>
-                <label for="dyimodels" id="lbldiymodels">Model:</label>
+                <div class="card-head">
+                    <h2 id="jadediyversion">Jade DIY</h2>
+                    <span class="badge">Web Serial</span>
+                </div>
+                <label for="diymodelsel" id="lbldiymodels">Select your board</label>
                 <select name="diymodelsel" id="diymodelsel">
-                    <option value="esp32-cam">ESP32-Cam</option>
-                    <option value="esp32-s3-devkitc-1">esp32-s3-devkitc-1</option>
-                    <option value="esp32-wrover-cam">ESP32-Wrover-cam</option>
-                    <option value="m5blackgray">M5Stack Black/Gray</option>
-                    <option value="m5core2">M5Stack Core2</option>
-                    <option value="m5cores3">M5Stack Core S3</option>
-                    <option value="m5fire">M5Stack FIRE</option>
-                    <option value="m5stickcplus">M5StickC PLUS</option>
-                    <option value="m5stickcplus2">M5StickC PLUS2</option>
-                    <option value="m5sticks3">M5Stack StickS3</option>
-                    <option value="tcameraplus">T-Camera Plus</option>
-                    <option value="ttgo_tdisplay">LILYGO T-Display</option>
-                    <option value="ttgo_tdisplays3">LILYGO T-DisplayS3</option>
-                    <option value="ttgo_tdisplays3procamera">LILYGO T-DisplayS3 Pro Camera</option>
-                    <option value="ttgo_twatchs3">T-Watch S3</option>
-                    <option value="waveshares3_touch_lcd2">Waveshare Touch LCD 2</option>
-                    <option value="waveshares3_touch_lcd35">Waveshare Touch LCD 3.5</option>
-                    <option value="jade">Jade v1.0 (dev board)</option>
-                    <option value="jade_noradio">Jade v1.0 (dev board - no radio)</option>
-                    <option value="jade_v1_1">Jade v1.1 (dev board)</option>
-                    <option value="jade_v1_1_noradio">Jade v1.1 (dev board - no radio)</option>
-                    <option value="jade_v2">Jade v2 (dev board)</option>
-                    <option value="jade_v2_noradio">Jade v2 (dev board - no radio)</option>
-                    <option value="jade_v2c">Jade v2 core (dev board)</option>
-                    <option value="jade_v2c_noradio">Jade v2 core (dev board - no radio)</option>
-                    <option value="jade_ci">Jade v1.0 (dev board- ci version)</option>
-                    <option value="jade_noradio_ci">Jade v1.0 (dev board - ci no radio version)</option>
-                    <option value="jade_v1_1_ci">Jade v1.1 (dev board - ci version)</option>
-                    <option value="jade_v1_1_noradio_ci">Jade v1.1 (dev board - ci no radio version)</option>
-                    <option value="jade_v2_ci">Jade v2 (dev board - ci version)</option>
-                    <option value="jade_v2_noradio_ci">Jade v2 (dev board - ci no radio version)</option>
-                    <option value="jade_v2c_ci">Jade v2 core (dev board - ci version)</option>
-                    <option value="jade_v2c_noradio_ci">Jade v2 core (dev board - ci no radio version)</option> 
+                        <optgroup label="M5Stack">
+                            <option value="m5blackgray">M5Stack Black/Gray</option>
+                            <option value="m5core2">M5Stack Core2</option>
+                            <option value="m5cores3">M5Stack Core S3</option>
+                            <option value="m5fire">M5Stack FIRE</option>
+                            <option value="m5stickcplus">M5StickC PLUS</option>
+                            <option value="m5stickcplus2">M5StickC PLUS2</option>
+                            <option value="m5sticks3">M5Stack StickS3</option>
+                        </optgroup>
+                        <optgroup label="LILYGO / TTGO">
+                            <option value="ttgo_tdisplay">LILYGO T-Display</option>
+                            <option value="ttgo_tdisplays3">LILYGO T-DisplayS3</option>
+                            <option value="ttgo_tdisplays3procamera">LILYGO T-DisplayS3 Pro Camera</option>
+                            <option value="ttgo_twatchs3">T-Watch S3</option>
+                            <option value="tcameraplus">T-Camera Plus</option>
+                        </optgroup>
+                        <optgroup label="Waveshare">
+                            <option value="waveshares3_touch_lcd2">Waveshare Touch LCD 2</option>
+                            <option value="waveshares3_touch_lcd35">Waveshare Touch LCD 3.5</option>
+                        </optgroup>
+                        <optgroup label="Generic ESP32 boards">
+                            <option value="esp32-cam">ESP32-Cam</option>
+                            <option value="esp32-wrover-cam">ESP32-Wrover-cam</option>
+                            <option value="esp32-s3-devkitc-1">esp32-s3-devkitc-1</option>
+                        </optgroup>
+                        <optgroup label="Jade dev boards">
+                            <option value="jade">Jade v1.0 (dev board)</option>
+                            <option value="jade_noradio">Jade v1.0 (dev board - no radio)</option>
+                            <option value="jade_v1_1">Jade v1.1 (dev board)</option>
+                            <option value="jade_v1_1_noradio">Jade v1.1 (dev board - no radio)</option>
+                            <option value="jade_v2">Jade v2 (dev board)</option>
+                            <option value="jade_v2_noradio">Jade v2 (dev board - no radio)</option>
+                            <option value="jade_v2c">Jade v2 core (dev board)</option>
+                            <option value="jade_v2c_noradio">Jade v2 core (dev board - no radio)</option>
+                        </optgroup>
+                        <optgroup label="Jade dev boards (CI builds)">
+                            <option value="jade_ci">Jade v1.0 (dev board- ci version)</option>
+                            <option value="jade_noradio_ci">Jade v1.0 (dev board - ci no radio version)</option>
+                            <option value="jade_v1_1_ci">Jade v1.1 (dev board - ci version)</option>
+                            <option value="jade_v1_1_noradio_ci">Jade v1.1 (dev board - ci no radio version)</option>
+                            <option value="jade_v2_ci">Jade v2 (dev board - ci version)</option>
+                            <option value="jade_v2_noradio_ci">Jade v2 (dev board - ci no radio version)</option>
+                            <option value="jade_v2c_ci">Jade v2 core (dev board - ci version)</option>
+                            <option value="jade_v2c_noradio_ci">Jade v2 core (dev board - ci no radio version)</option>
+                        </optgroup>
                 </select>
-                
-                <input class="btn btn-info btn-sm" type="button" id="connectButton" value="Flash" />
-                <br>
-                <hr/>
+                <input type="button" id="connectButton" value="Connect &amp; Flash" />
+                <p class="hint">Connect the device via USB, then pick its serial port when prompted.</p>
             </div>
-            <label for="bootloaderprogress" id="bootloaderprogresslbl" style="display:none;" >Bootloader</label>
-            <progress id="bootloaderprogress" value="0" max="100" style="width: 100%; display:none"></progress>
-            <label for="partitiontableprogress" id="partitiontableprogresslbl" style="display:none;">Partition Table</label>
-            <progress id="partitiontableprogress" value="0" max="100" style="width: 100%; display:none"></progress>
-            <label for="otaprogress" id="otaprogresslbl" style="display:none;">OTA initial data</label>
-            <progress id="otaprogress" value="0" max="100" style="width: 100%; display:none"></progress>
-            <label for="jadeprogress" id="jadeprogresslbl" style="display:none;">Jade firmware</label>
-            <progress id="jadeprogress" value="0" max="100" style="width: 100%; display:none"></progress>
-            <h3 id="success"></h3>
+
+            <div id="progress">
+                <label for="bootloaderprogress" id="bootloaderprogresslbl" style="display:none;">Bootloader</label>
+                <progress id="bootloaderprogress" value="0" max="100" style="width: 100%; display:none"></progress>
+                <label for="partitiontableprogress" id="partitiontableprogresslbl" style="display:none;">Partition table</label>
+                <progress id="partitiontableprogress" value="0" max="100" style="width: 100%; display:none"></progress>
+                <label for="otaprogress" id="otaprogresslbl" style="display:none;">OTA initial data</label>
+                <progress id="otaprogress" value="0" max="100" style="width: 100%; display:none"></progress>
+                <label for="jadeprogress" id="jadeprogresslbl" style="display:none;">Jade firmware</label>
+                <progress id="jadeprogress" value="0" max="100" style="width: 100%; display:none"></progress>
+                <h3 id="success"></h3>
+            </div>
+
+            <div class="warning" role="note">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+                </svg>
+                <span>This tool does not and cannot enable secure boot and flash encryption on DIY devices.</span>
+            </div>
+        </main>
+
+        <footer>
+            Powered by <a href="https://github.com/espressif/esptool-js" target="_blank" rel="noopener">esptool-js</a>
+            · Firmware from <a href="https://github.com/Blockstream/Jade" target="_blank" rel="noopener">Blockstream/Jade</a>
+        </footer>
+
         <script src="index.js" type="module"></script>
         <script>
             // Safari 3.0+ "[object HTMLElementConstructor]"
             var isSafari = /constructor/i.test(window.HTMLElement) || (function (p) { return p.toString() === "[object SafariRemoteNotification]"; })(!window['safari'] || (typeof safari !== 'undefined' && window['safari'].pushNotification));
 
-            if(isSafari)
-            {
-               document.getElementById("safariErr").style.display = "inline";
-               document.getElementById("main").style.display = "none";
+            if (isSafari || !('serial' in navigator)) {
+                document.getElementById("browserErr").style.display = "block";
+                document.getElementById("main").style.display = "none";
             }
         </script>
     </body>
